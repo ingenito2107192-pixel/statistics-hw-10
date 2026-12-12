@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GBM and OU, Poisson limit, Markov and Chebyshev</title>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;1,6..72,500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+
+<header class="top">
+  <p>Statistics &middot; Sapienza &middot; Cybersecurity MSc &middot; Christian Ingenito, 2107192</p>
+  <h1>Diffusions, a Poisson limit and two inequalities</h1>
+  <p class="lead">Geometric Brownian Motion against the Ornstein&ndash;Uhlenbeck process, the Poisson limit of the Multinomial, and the proofs of Markov and Chebyshev.</p>
+  <nav class="toc" aria-label="Sections">
+    <a href="#models">1. GBM and OU</a>
+    <a href="#lab">1. Simulator</a>
+    <a href="#poisson">2. Multinomial &rarr; Poisson</a>
+    <a href="#ineq">3. Markov and Chebyshev</a>
+    <button type="button" id="theme">Light / dark</button>
+  </nav>
+</header>
+
+<section id="models">
+  <div class="sec-no">1 &middot; Stochastic processes</div>
+  <h2>From counting arrivals to continuous noise</h2>
+  <p>The previous simulation built a Poisson process <var>N</var>(<var>t</var>): independent random increments added along time. Here we keep that scheme and change the increment. In each step of length &Delta;<var>t</var> we add a Gaussian shock &Delta;<var>W</var> = &radic;&Delta;<var>t</var>&thinsp;<var>Z</var>, with <var>Z</var> ~ N(0,1). The sum of these shocks is a <b>Brownian motion</b> <var>W</var>.</p>
+  <p>The two objects are linked. The centred and rescaled Poisson process tends to Brownian motion when the rate grows, because its log characteristic function satisfies</p>
+  <div class="eq">log E[e<sup>iu(N(t) &minus; &lambda;t)/&radic;&lambda;</sup>] = &lambda;t (e<sup>iu/&radic;&lambda;</sup> &minus; 1 &minus; iu/&radic;&lambda;) &rarr; &minus;u&sup2;t/2 &nbsp; (&lambda; &rarr; &infin;)</div>
+
+  <div class="cols">
+    <div class="card">
+      <h3>Geometric Brownian Motion</h3>
+      <div class="eq">d<var>S</var> = &mu;<var>S</var> d<var>t</var> + &sigma;<var>S</var> d<var>W</var></div>
+      <p>Drift and noise are <b>proportional to the level</b>. Apply It&ocirc;&rsquo;s formula to ln <var>S</var>:</p>
+      <div class="eq">d ln S = dS/S &minus; (dS)&sup2;/(2S&sup2;) = (&mu; &minus; &sigma;&sup2;/2) dt + &sigma; dW</div>
+      <p>The right side has constant coefficients, so we integrate it:</p>
+      <div class="eq"><var>S</var><sub>t</sub> = <var>S</var><sub>0</sub> exp[(&mu; &minus; &sigma;&sup2;/2)t + &sigma;W<sub>t</sub>]</div>
+      <p>So <var>S</var><sub>t</sub> is log-normal and always positive. Using E[e<sup>aW<sub>t</sub></sup>] = e<sup>a&sup2;t/2</sup>:</p>
+      <div class="eq">E[S<sub>t</sub>] = S<sub>0</sub>e<sup>&mu;t</sup> &nbsp; Var(S<sub>t</sub>) = S<sub>0</sub>&sup2;e<sup>2&mu;t</sup>(e<sup>&sigma;&sup2;t</sup> &minus; 1)</div>
+      <p>The median is <var>S</var><sub>0</sub>e<sup>(&mu;&minus;&sigma;&sup2;/2)t</sup>, below the mean: a few large paths pull the mean up.</p>
+    </div>
+    <div class="card">
+      <h3>Ornstein&ndash;Uhlenbeck</h3>
+      <div class="eq two">d<var>X</var> = &theta;(<var>m</var> &minus; <var>X</var>) d<var>t</var> + &sigma; d<var>W</var></div>
+      <p>The drift <b>pulls back to <var>m</var></b> with speed &theta; &gt; 0; the noise does not depend on the level. Differentiate e<sup>&theta;t</sup>(<var>X</var><sub>t</sub> &minus; <var>m</var>):</p>
+      <div class="eq two">d[e<sup>&theta;t</sup>(X<sub>t</sub> &minus; m)] = &sigma;e<sup>&theta;t</sup> dW</div>
+      <p>Integrating from 0 to <var>t</var> gives</p>
+      <div class="eq two">X<sub>t</sub> = m + (X<sub>0</sub> &minus; m)e<sup>&minus;&theta;t</sup> + &sigma;&int;<sub>0</sub><sup>t</sup> e<sup>&minus;&theta;(t&minus;s)</sup> dW<sub>s</sub></div>
+      <p>The integral of a deterministic function is Gaussian with mean 0, and by It&ocirc;&rsquo;s isometry:</p>
+      <div class="eq two">E[X<sub>t</sub>] = m + (X<sub>0</sub> &minus; m)e<sup>&minus;&theta;t</sup> &nbsp; Var(X<sub>t</sub>) = &sigma;&sup2;(1 &minus; e<sup>&minus;2&theta;t</sup>)/(2&theta;)</div>
+      <p>As <var>t</var> &rarr; &infin; the law tends to N(<var>m</var>, &sigma;&sup2;/2&theta;). The half-life of a deviation is ln 2/&theta;.</p>
+    </div>
+  </div>
+
+  <h3>How the simulator advances one step</h3>
+  <p>The <b>exact</b> method uses the solutions above between <var>t</var> and <var>t</var> + &Delta;<var>t</var>, so it has no discretisation error at the grid points. <b>Euler&ndash;Maruyama</b> replaces d<var>t</var> and d<var>W</var> with &Delta;<var>t</var> and &Delta;<var>W</var>, and is only approximate.</p>
+  <div class="eq">S<sub>k+1</sub> = S<sub>k</sub> exp[(&mu; &minus; &sigma;&sup2;/2)&Delta;t + &sigma;&radic;&Delta;t Z<sub>k</sub>]</div>
+  <div class="eq two">X<sub>k+1</sub> = m + (X<sub>k</sub> &minus; m)e<sup>&minus;&theta;&Delta;t</sup> + &sigma;&radic;((1 &minus; e<sup>&minus;2&theta;&Delta;t</sup>)/(2&theta;)) Z<sub>k</sub></div>
+</section>
+
+<section id="lab">
+  <div class="sec-no">1 &middot; Simulator</div>
+  <h2>Compare the trajectories</h2>
+  <p>Both processes receive the <b>same shocks</b> <var>Z</var><sub>k</sub>, so every difference comes from the model and not from luck.</p>
+  <form id="simform" class="card">
+    <fieldset><legend>Common</legend>
+      <label><span>Horizon T</span><input id="T" type="number" value="5" min="0.5" max="50" step="any"></label>
+      <label><span>Steps</span><input id="N" type="number" value="500" min="10" max="2000" step="10"></label>
+      <label><span>Paths</span><input id="M" type="number" value="2000" min="100" max="5000" step="100"></label>
+      <label><span>Seed</span><input id="seed" type="number" value="7" step="1"></label>
+      <label><span>Method</span><select id="method"><option value="exact">Exact</option><option value="euler">Euler&ndash;Maruyama</option></select></label>
+    </fieldset>
+    <fieldset class="f1"><legend>GBM</legend>
+      <label><span>S<sub>0</sub></span><input id="s0" type="number" value="100" min="1" step="any"></label>
+      <label><span>&mu;</span><input id="mu" type="number" value="0.08" min="-1" max="1" step="any"></label>
+      <label><span>&sigma;</span><input id="sg" type="number" value="0.25" min="0" max="2" step="any"></label>
+    </fieldset>
+    <fieldset class="f2"><legend>OU</legend>
+      <label><span>X<sub>0</sub></span><input id="x0" type="number" value="100" step="any"></label>
+      <label><span>m</span><input id="m" type="number" value="100" step="any"></label>
+      <label><span>&theta;</span><input id="th" type="number" value="2" min="0.01" max="50" step="any"></label>
+      <label><span>&sigma;</span><input id="so" type="number" value="25" min="0" step="any"></label>
+    </fieldset>
+    <div class="btns">
+      <button type="submit">Run simulation</button>
+      <button type="button" id="newseed">New random seed</button>
+      <button type="button" id="far">OU starts far from m</button>
+    </div>
+    <p class="err" id="simerr" role="alert"></p>
+  </form>
+
+  <div class="card"><h3>One shared noise, two behaviours</h3><canvas id="cOne"></canvas>
+    <div class="legend"><span><i class="k1"></i>GBM path</span><span><i class="k2"></i>OU path</span><span><i class="km"></i>OU mean level m</span></div></div>
+  <div class="cols">
+    <div class="card"><h3 class="c1">GBM: 30 paths</h3><canvas id="cG"></canvas></div>
+    <div class="card"><h3 class="c2">OU: 30 paths</h3><canvas id="cO"></canvas></div>
+  </div>
+  <p class="hint">The two charts above use the same vertical scale. Thick line: theoretical mean.</p>
+  <div class="card"><h3>Variance over time: simulation and theory</h3><canvas id="cV"></canvas>
+    <div class="legend"><span><i class="k1"></i>GBM</span><span><i class="k2"></i>OU</span><span><i class="km"></i>dashed: theory</span></div></div>
+  <div class="cols">
+    <div class="card"><h3 class="c1">GBM at time T</h3><canvas id="hG"></canvas><p class="hint">Bars: simulation. Line: log-normal density.</p></div>
+    <div class="card"><h3 class="c2">OU at time T</h3><canvas id="hO"></canvas><p class="hint">Bars: simulation. Line: normal density.</p></div>
+  </div>
+  <div class="card"><h3>Numbers at time T</h3><div class="tablewrap"><table id="simtab"></table></div></div>
+
+  <div class="card"><h3>Comparison</h3><div class="tablewrap"><table class="text">
+    <thead><tr><th>Property</th><th>GBM</th><th>OU</th></tr></thead>
+    <tbody>
+      <tr><td>Drift</td><td>&mu;S, proportional to the level</td><td>&theta;(m &minus; X), towards m</td></tr>
+      <tr><td>Noise size</td><td>&sigma;S, grows with the level</td><td>&sigma;, constant</td></tr>
+      <tr><td>Law at time t</td><td>log-normal, positive</td><td>normal, can be negative</td></tr>
+      <tr><td>Variance</td><td>grows without bound (&mu; &ge; 0, &sigma; &gt; 0)</td><td>saturates at &sigma;&sup2;/2&theta;</td></tr>
+      <tr><td>Stationary law</td><td>none for S<sub>0</sub> &gt; 0</td><td>N(m, &sigma;&sup2;/2&theta;)</td></tr>
+      <tr><td>Typical use</td><td>stock prices</td><td>interest rates, spreads, noise around a baseline</td></tr>
+    </tbody></table></div></div>
+</section>
+
+<section id="poisson">
+  <div class="sec-no">2 &middot; Limit theorem</div>
+  <h2>The Poisson limit of the Multinomial</h2>
+  <div class="proof">
+    <p class="thm">Theorem. Fix k and &lambda;<sub>1</sub>, &hellip;, &lambda;<sub>k</sub> &gt; 0, with &Lambda; = &Sigma;&lambda;<sub>i</sub>. Let (X<sub>0</sub>, X<sub>1</sub>, &hellip;, X<sub>k</sub>) ~ Multinomial(n; p<sub>0</sub>, p<sub>1</sub>, &hellip;, p<sub>k</sub>), where p<sub>i</sub> = &lambda;<sub>i</sub>/n and p<sub>0</sub> = 1 &minus; &Lambda;/n. Then, as n &rarr; &infin;, (X<sub>1</sub>, &hellip;, X<sub>k</sub>) converges in distribution to independent Poisson(&lambda;<sub>i</sub>) variables.</p>
+    <p class="note">Keeping &lambda;<sub>i</sub> = np<sub>i</sub> fixed means that categories 1, &hellip;, k are <b>rare</b>. The category 0 takes the remaining mass. It cannot be Poisson in the limit, because X<sub>0</sub> = n &minus; X<sub>1</sub> &minus; &hellip; &minus; X<sub>k</sub> goes to infinity.</p>
+
+    <h3>Proof with the probability mass function</h3>
+    <p>Fix integers x<sub>1</sub>, &hellip;, x<sub>k</sub> &ge; 0 and let s = &Sigma;x<sub>i</sub>. For n &ge; max(s, &Lambda;):</p>
+    <div class="eq">P = n! / [(n&minus;s)! x<sub>1</sub>!&hellip;x<sub>k</sub>!] &middot; (1 &minus; &Lambda;/n)<sup>n&minus;s</sup> &middot; &prod; (&lambda;<sub>i</sub>/n)<sup>x<sub>i</sub></sup></div>
+    <p>Move the powers of n under the factorial ratio:</p>
+    <div class="eq">P = [n(n&minus;1)&hellip;(n&minus;s+1) / n<sup>s</sup>] &middot; (1 &minus; &Lambda;/n)<sup>n</sup> &middot; (1 &minus; &Lambda;/n)<sup>&minus;s</sup> &middot; &prod; &lambda;<sub>i</sub><sup>x<sub>i</sub></sup>/x<sub>i</sub>!</div>
+    <ul class="tight">
+      <li>The first factor is &prod;<sub>j&lt;s</sub>(1 &minus; j/n) &rarr; 1, a product of a fixed number of terms.</li>
+      <li>(1 &minus; &Lambda;/n)<sup>n</sup> &rarr; e<sup>&minus;&Lambda;</sup>.</li>
+      <li>(1 &minus; &Lambda;/n)<sup>&minus;s</sup> &rarr; 1, because s is fixed.</li>
+    </ul>
+    <p>Since e<sup>&minus;&Lambda;</sup> = &prod; e<sup>&minus;&lambda;<sub>i</sub></sup>, we obtain</p>
+    <div class="eq">lim P(X<sub>1</sub>=x<sub>1</sub>, &hellip;, X<sub>k</sub>=x<sub>k</sub>) = &prod;<sub>i=1</sub><sup>k</sup> e<sup>&minus;&lambda;<sub>i</sub></sup> &lambda;<sub>i</sub><sup>x<sub>i</sub></sup> / x<sub>i</sub>!</div>
+    <p>The limit factorises, so the limit variables are independent. Pointwise convergence of the mass functions on the integers implies convergence in distribution. <span class="qed">&#9632;</span></p>
+
+    <h3>Second proof with generating functions</h3>
+    <p>By the multinomial theorem, for |z<sub>i</sub>| &le; 1:</p>
+    <div class="eq">E[&prod; z<sub>i</sub><sup>X<sub>i</sub></sup>] = (p<sub>0</sub> + &Sigma;p<sub>i</sub>z<sub>i</sub>)<sup>n</sup> = (1 + &Sigma;&lambda;<sub>i</sub>(z<sub>i</sub>&minus;1)/n)<sup>n</sup> &rarr; &prod; e<sup>&lambda;<sub>i</sub>(z<sub>i</sub>&minus;1)</sup></div>
+    <p>This is the generating function of independent Poisson variables, and the continuity theorem concludes. <span class="qed">&#9632;</span></p>
+    <p class="note">Why independence appears: Cov(X<sub>i</sub>, X<sub>j</sub>) = &minus;np<sub>i</sub>p<sub>j</sub> = &minus;&lambda;<sub>i</sub>&lambda;<sub>j</sub>/n &rarr; 0. The case k = 1 is the classical Binomial &rarr; Poisson limit. Le Cam&rsquo;s inequality also bounds the total variation distance by &Lambda;&sup2;/n.</p>
+  </div>
+
+  <div class="card">
+    <h3>Numerical check with two rare categories</h3>
+    <div class="ctrls">
+      <label><span>&lambda;<sub>1</sub> <output id="ol1"></output></span><input id="l1" type="range" min="0.2" max="5" step="0.1" value="2"></label>
+      <label><span>&lambda;<sub>2</sub> <output id="ol2"></output></span><input id="l2" type="range" min="0.2" max="5" step="0.1" value="1"></label>
+      <label><span>n <output id="on"></output></span><input id="nl" type="range" min="1" max="4" step="0.02" value="1.3"></label>
+    </div>
+    <div class="cols">
+      <div><p class="hint">Marginal of X<sub>1</sub>: exact value for finite n (bars) and Poisson(&lambda;<sub>1</sub>) (dots).</p><canvas id="cPm"></canvas></div>
+      <div><p class="hint">Total variation distance of the pair (X<sub>1</sub>, X<sub>2</sub>) against n, log&ndash;log scale.</p><canvas id="cTV"></canvas></div>
+    </div>
+    <p class="verdict" id="tvtext"></p>
+  </div>
+</section>
+
+<section id="ineq">
+  <div class="sec-no">3 &middot; Inequalities</div>
+  <h2>Markov and Chebyshev</h2>
+  <div class="proof">
+    <p class="thm">Markov. If X &ge; 0 and a &gt; 0, then P(X &ge; a) &le; E[X]/a.</p>
+    <p><b>Discrete proof.</b> All terms are non-negative, so dropping some of them cannot increase the sum. On the terms that remain, x &ge; a:</p>
+    <div class="eq">E[X] = &Sigma;<sub>x</sub> x p(x) &ge; &Sigma;<sub>x&ge;a</sub> x p(x) &ge; a &Sigma;<sub>x&ge;a</sub> p(x) = a P(X &ge; a)</div>
+    <p><b>Continuous proof.</b> The same two steps with the density f:</p>
+    <div class="eq">E[X] = &int;<sub>0</sub><sup>&infin;</sup> x f(x) dx &ge; &int;<sub>a</sub><sup>&infin;</sup> x f(x) dx &ge; a &int;<sub>a</sub><sup>&infin;</sup> f(x) dx = a P(X &ge; a)</div>
+    <p><b>Any distribution.</b> The inequality a&middot;1{X &ge; a} &le; X holds for every outcome. Taking expectations gives a P(X &ge; a) &le; E[X]. This covers discrete, continuous and mixed laws at once. If E[X] = &infin;, the bound is trivially true. <span class="qed">&#9632;</span></p>
+
+    <p class="thm">Chebyshev. If X has mean &mu; and finite variance &sigma;&sup2;, then for every &epsilon; &gt; 0: P(|X &minus; &mu;| &ge; &epsilon;) &le; &sigma;&sup2;/&epsilon;&sup2;.</p>
+    <p><b>Proof.</b> Y = (X &minus; &mu;)&sup2; is non-negative and |X &minus; &mu;| &ge; &epsilon; is the same event as Y &ge; &epsilon;&sup2;. Apply Markov to Y:</p>
+    <div class="eq">P(|X &minus; &mu;| &ge; &epsilon;) = P(Y &ge; &epsilon;&sup2;) &le; E[Y]/&epsilon;&sup2; = &sigma;&sup2;/&epsilon;&sup2;</div>
+    <p>With &epsilon; = k&sigma; (and &sigma; &gt; 0) this reads P(|X &minus; &mu;| &ge; k&sigma;) &le; 1/k&sup2;. <span class="qed">&#9632;</span></p>
+    <p><b>Direct continuous proof.</b></p>
+    <div class="eq">&sigma;&sup2; = &int;(x&minus;&mu;)&sup2; f(x) dx &ge; &int;<sub>|x&minus;&mu;|&ge;&epsilon;</sub> (x&minus;&mu;)&sup2; f(x) dx &ge; &epsilon;&sup2; P(|X&minus;&mu;| &ge; &epsilon;)</div>
+
+    <h3>The bounds cannot be improved in general</h3>
+    <ul class="tight">
+      <li>Markov is an equality if X takes only the values 0 and a.</li>
+      <li>Chebyshev is an equality if X = &mu; &plusmn; k&sigma; with probability 1/(2k&sup2;) each, and X = &mu; otherwise (k &ge; 1).</li>
+    </ul>
+    <h3>A consequence: the weak law of large numbers</h3>
+    <p>For i.i.d. variables with finite variance, the sample mean has variance &sigma;&sup2;/n, so</p>
+    <div class="eq">P(|X&#772;<sub>n</sub> &minus; &mu;| &ge; &epsilon;) &le; &sigma;&sup2;/(n&epsilon;&sup2;) &rarr; 0</div>
+  </div>
+
+  <div class="card">
+    <h3>Bound against true probability</h3>
+    <div class="ctrls">
+      <label><span>Distribution</span><select id="dist">
+        <option value="exp">Exponential(1)</option>
+        <option value="uni">Uniform(0, 2)</option>
+        <option value="poi">Poisson(3)</option>
+        <option value="tm">Equality case for Markov: 0 or 4</option>
+        <option value="tc">Equality case for Chebyshev: &minus;2, 0, 2</option>
+      </select></label>
+      <label><span>Markov threshold a <output id="oa"></output></span><input id="a" type="range" min="0.2" max="8" step="0.1" value="4"></label>
+      <label><span>Chebyshev k <output id="ok"></output></span><input id="k" type="range" min="0.5" max="4" step="0.1" value="2"></label>
+    </div>
+    <div class="cols">
+      <div><p class="hint" id="capM"></p><canvas id="cM"></canvas></div>
+      <div><p class="hint">Chebyshev: true tail (solid) and 1/k&sup2; (dashed), capped at 1.</p><canvas id="cC"></canvas></div>
+    </div>
+    <p class="verdict" id="ineqtext"></p>
+  </div>
+</section>
+
+</div>
+<script src="script.js"></script>
+</body>
+</html>
